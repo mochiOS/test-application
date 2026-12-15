@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: mochiOS/devkit
-          ref: 0e014f3a036de1f53b2993f7ded150acc4fd2216
+          ref: 9fbeaeaaeb8dcb597b662fe0cdc8df145d065395
           path: .devkit
           persist-credentials: false
       - name: Fetch verified SDK assets without anonymous API calls
