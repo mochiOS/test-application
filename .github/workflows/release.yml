@@ -59,8 +59,8 @@ jobs:
         run: |
           # Standalone DevKit selects --bin by package name and maps AppCore to its pinned checkout.
           src="$RUNNER_TEMP/source"
-          mkdir "$src"
-          cp -R src Cargo.toml Cargo.lock manifest.toml "$src/"
+          git clone --no-hardlinks --quiet "$GITHUB_WORKSPACE" "$src"
+          test "$(git -C "$src" rev-parse HEAD)" = "$GITHUB_SHA"
           sed -i 's/name = "test-app"/name = "test_app"/;s|git = "https://github.com/mochiOS/devkit"|path = "../../tools/devkit/crates/appcore"|' "$src/Cargo.toml"
           python3 "$HELPER" --source "$src" --sdk "$SDK" --output "$RUNNER_TEMP/app-build" --test
       - uses: ./.devkit/actions/build-mpkg
