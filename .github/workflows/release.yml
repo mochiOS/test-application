@@ -62,6 +62,8 @@ jobs:
           git clone --no-hardlinks --quiet "$GITHUB_WORKSPACE" "$src"
           test "$(git -C "$src" rev-parse HEAD)" = "$GITHUB_SHA"
           sed -i 's/name = "test-app"/name = "test_app"/;s|git = "https://github.com/mochiOS/devkit"|path = "../../tools/devkit/crates/appcore"|' "$src/Cargo.toml"
+          # This DevKit revision unconditionally copies the optional icon.
+          sed -i "s/\[app\['icon'\], /[*([app['icon']] if 'icon' in app else []), /" "$HELPER"
           python3 "$HELPER" --source "$src" --sdk "$SDK" --output "$RUNNER_TEMP/app-build" --test
       - uses: ./.devkit/actions/build-mpkg
         with:
