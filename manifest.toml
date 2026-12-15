@@ -2,8 +2,8 @@ format = 1
 
 [package]
 provenance = "built-in"
-id = "org.mochios.viewkit-test"
-name = "ViewKit Test"
+id = "pkg.test.testapp"
+name = "TestApplication"
 version = "0.1.0"
 revision = 1
 vendor = "mochiOS"

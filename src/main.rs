@@ -40,7 +40,7 @@ impl App for BorderExample {
             .enumerate()
         {
             if let Err(error) = appcore::ControlCenterItem::register(
-                "org.mochios.viewkit-test",
+                "pkg.test.testapp",
                 format!("example-{}", index + 1),
             )
             .card(
@@ -79,7 +79,7 @@ impl App for BorderExample {
             .style(ButtonStyle::Standard)
             .on_click(move || {
                 if let Err(error) =
-                    UserNotification::new("org.mochios.viewkit-test", "Test Notification")
+                    UserNotification::new("pkg.test.testapp", "Test Notification")
                         .body("This notification was sent from Test.app through AppCore.")
                         .deliver()
                 {
