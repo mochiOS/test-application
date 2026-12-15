@@ -28,14 +28,34 @@ jobs:
           if os.environ["GITHUB_REF_TYPE"] == "tag":
               assert os.environ["GITHUB_REF_NAME"] == "v" + pkg["version"]
           PY
-      - id: sdk
-        uses: mochiOS/devkit/actions/setup-rust-sdk@0e014f3a036de1f53b2993f7ded150acc4fd2216
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          output: ${{ runner.temp }}/mochios-sdk
+          repository: mochiOS/devkit
+          ref: 0e014f3a036de1f53b2993f7ded150acc4fd2216
+          path: .devkit
+          persist-credentials: false
+      - name: Fetch verified SDK assets without anonymous API calls
+        working-directory: .devkit/rust-sdk
+        run: |
+          version=$(jq -r '.sdk.version' sources.lock.json)
+          digest=$(jq -r '.sdk.sha256' sources.lock.json)
+          archive=x86_64-mochios-sdk-$version.tar.gz
+          mkdir "$RUNNER_TEMP/sdk-assets"
+          cd "$RUNNER_TEMP/sdk-assets"
+          for asset in "$archive" "$archive.json" SHA256SUMS; do
+            curl -fsSL --retry 3 "https://github.com/mochiOS/devkit/releases/download/sdk-$version/$asset" -o "$asset"
+          done
+          echo "$digest  $archive" | sha256sum --check
+      - name: Prepare pinned toolchain
+        working-directory: .devkit/rust-sdk
+        run: |
+          sed -i "s/'install', lock\['sdk'\]\['version'\], env=env/'install', lock['sdk']['version'], '--from', os.environ['RUNNER_TEMP'] + '\/sdk-assets', env=env/" setup.py
+          grep -q -- '--from' setup.py
+          python3 setup.py --output "$RUNNER_TEMP/mochios-sdk"
       - name: Test and build for mochiOS x86_64
         env:
-          HELPER: ${{ steps.sdk.outputs.helper }}
-          SDK: ${{ steps.sdk.outputs.sdk }}
+          HELPER: .devkit/rust-sdk/build.py
+          SDK: ${{ runner.temp }}/mochios-sdk/app-build.json
         run: |
           # Standalone DevKit selects --bin by package name and maps AppCore to its pinned checkout.
           src="$RUNNER_TEMP/source"
@@ -43,7 +63,7 @@ jobs:
           cp -R src Cargo.toml Cargo.lock manifest.toml "$src/"
           sed -i 's/name = "test-app"/name = "test_app"/;s|git = "https://github.com/mochiOS/devkit"|path = "../../tools/devkit/crates/appcore"|' "$src/Cargo.toml"
           python3 "$HELPER" --source "$src" --sdk "$SDK" --output "$RUNNER_TEMP/app-build" --test
-      - uses: mochiOS/devkit/actions/build-mpkg@0e014f3a036de1f53b2993f7ded150acc4fd2216
+      - uses: ./.devkit/actions/build-mpkg
         with:
           manifest: ${{ runner.temp }}/app-build/stage/manifest.toml
           payload: ${{ runner.temp }}/app-build/stage/payload
