@@ -21,7 +21,10 @@ jobs:
           python3 - <<'PY'
           import os, tomllib
           from pathlib import Path
-          pkg = tomllib.loads(Path("manifest.toml").read_text())["package"]
+          manifest = tomllib.loads(Path("manifest.toml").read_text())
+          pkg = manifest["package"]
+          for item in manifest["application"].get("control_center_items", []):
+              assert item["action"] == "open-application", "Unsupported msign control action"
           cargo = tomllib.loads(Path("Cargo.toml").read_text())
           assert pkg["id"] == "pkg.test.testapp"
           assert pkg["version"] == cargo["package"]["version"]
