@@ -1,0 +1,62 @@
+name: Build AppStore candidate
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check release identity
+        run: |
+          python3 - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          pkg = tomllib.loads(Path("manifest.toml").read_text())["package"]
+          cargo = tomllib.loads(Path("Cargo.toml").read_text())
+          assert pkg["id"] == "pkg.test.testapp"
+          assert pkg["version"] == cargo["package"]["version"]
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              assert os.environ["GITHUB_REF_NAME"] == "v" + pkg["version"]
+          PY
+      - id: sdk
+        uses: mochiOS/devkit/actions/setup-rust-sdk@0e014f3a036de1f53b2993f7ded150acc4fd2216
+        with:
+          output: ${{ runner.temp }}/mochios-sdk
+      - name: Test and build for mochiOS x86_64
+        env:
+          HELPER: ${{ steps.sdk.outputs.helper }}
+          SDK: ${{ steps.sdk.outputs.sdk }}
+        run: |
+          # Standalone DevKit selects --bin by package name and maps AppCore to its pinned checkout.
+          src="$RUNNER_TEMP/source"
+          mkdir "$src"
+          cp -R src Cargo.toml Cargo.lock manifest.toml "$src/"
+          sed -i 's/name = "test-app"/name = "test_app"/;s|git = "https://github.com/mochiOS/devkit"|path = "../../tools/devkit/crates/appcore"|' "$src/Cargo.toml"
+          python3 "$HELPER" --source "$src" --sdk "$SDK" --output "$RUNNER_TEMP/app-build" --test
+      - uses: mochiOS/devkit/actions/build-mpkg@0e014f3a036de1f53b2993f7ded150acc4fd2216
+        with:
+          manifest: ${{ runner.temp }}/app-build/stage/manifest.toml
+          payload: ${{ runner.temp }}/app-build/stage/payload
+          output: dist/TestApplication.mpkg
+      - name: Record candidate inputs
+        run: |
+          cp "$RUNNER_TEMP/app-build/resolved.Cargo.lock" dist/
+          cp "$RUNNER_TEMP/app-build/stage/manifest.toml" dist/
+          cd dist
+          sha256sum TestApplication.mpkg manifest.toml resolved.Cargo.lock > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
