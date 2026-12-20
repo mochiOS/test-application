@@ -23,6 +23,7 @@ requires = [
     "ipc.client",
     "ipc.server",
     "notification.send",
+    "control-center.register",
     "window.create",
 ]
 
@@ -30,7 +31,8 @@ requires = [
 id = "example-1"
 title = "Example Status"
 symbol = "info"
-action = "open-application"
+action = "show-card"
+refresh = "background"
 
 [[application.control_center_items]]
 id = "example-2"

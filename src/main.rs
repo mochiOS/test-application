@@ -219,6 +219,19 @@ impl App for BorderExample {
 }
 
 fn main() -> Result<(), ViewKitError> {
+    if let Some(item) = appcore::ControlCenterItem::requested_card() {
+        if item == "example-1" {
+            let card = appcore::ControlCenterCard::new("Test Application")
+                .row("Version", env!("CARGO_PKG_VERSION"))
+                .row("Provider", "AppCore");
+            if let Err(error) = appcore::ControlCenterItem::register("pkg.test.testapp", item)
+                .card(card).publish() {
+                eprintln!("Control Center publication failed: {error}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
     if let Some(path) = std::env::args().nth(1) {
         match document::open(&path, "image/png", document::AssociationRoles::VIEW) {
             Ok(_) => return Ok(()),
