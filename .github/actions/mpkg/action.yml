@@ -1,0 +1,34 @@
+name: mochiOS MPKG
+description: Validate, sign or submit one application package
+inputs:
+  bundle:
+    required: true
+    description: Registered application ID
+  package:
+    required: true
+    description: MPKG path
+  mode:
+    required: true
+    description: check, sign or submit
+  min-os:
+    description: Minimum mochiOS version for submission
+  issuer-key:
+    description: Trusted DeveloperCA issuer public key (hex)
+  timestamp-key:
+    description: Trusted timestamp public key (hex)
+  signing-seed:
+    description: Application Ed25519 seed (base64), signing step only
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TOOL: ${{ github.action_path }}/mpkg.py
+        MODE: ${{ inputs.mode }}
+        PACKAGE: ${{ inputs.package }}
+        BUNDLE: ${{ inputs.bundle }}
+        MIN_OS: ${{ inputs.min-os }}
+        ISSUER_KEY: ${{ inputs.issuer-key }}
+        TIMESTAMP_KEY: ${{ inputs.timestamp-key }}
+        SIGNING_SEED: ${{ inputs.signing-seed }}
+      run: /usr/bin/python3 -I "$TOOL"

@@ -103,20 +103,27 @@ jobs:
           name: unsigned-${{ github.sha }}
           path: incoming
       - name: Check package and signing format
-        run: /usr/bin/python3 -I .github/mpkg.py
+        uses: ./.github/actions/mpkg
+        with:
+          mode: check
+          package: incoming/TestApplication.mpkg
+          bundle: pkg.test.testapp
+      - name: Offline API contract test with disposable keys
+        if: github.ref != 'refs/heads/master'
         env:
-          MODE: check
-          PACKAGE: incoming/TestApplication.mpkg
           BUNDLE: pkg.test.testapp
+          PACKAGE: incoming/TestApplication.mpkg
+        run: /usr/bin/python3 .github/actions/mpkg/test_pipeline.py
       - name: Sign and timestamp
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
-        run: /usr/bin/python3 -I .github/mpkg.py
-        env:
-          MODE: sign
-          PACKAGE: incoming/TestApplication.mpkg
-          BUNDLE: pkg.test.testapp
-          SIGNING_SEED: ${{ secrets.MPKG_SIGNING_SEED }}
-          ISSUER_KEY: ${{ vars.DEVELOPER_CA_ISSUER_KEY }}
+        uses: ./.github/actions/mpkg
+        with:
+          mode: sign
+          package: incoming/TestApplication.mpkg
+          bundle: pkg.test.testapp
+          signing-seed: ${{ secrets.MPKG_SIGNING_SEED }}
+          timestamp-key: ${{ vars.DEVELOPER_CA_TIMESTAMP_KEY }}
+          issuer-key: ${{ vars.DEVELOPER_CA_ISSUER_KEY }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
         with:
@@ -144,9 +151,9 @@ jobs:
           test -n "$run" || { echo "::error::No signed master build for this tag"; exit 1; }
           gh run download "$run" -n "signed-$GITHUB_SHA" -D incoming
       - name: Submit to AppStore without requesting review
-        run: /usr/bin/python3 -I .github/mpkg.py
-        env:
-          MODE: submit
-          PACKAGE: incoming/signed.mpkg
-          BUNDLE: pkg.test.testapp
-          MIN_OS: 26.0.0
+        uses: ./.github/actions/mpkg
+        with:
+          mode: submit
+          package: incoming/signed.mpkg
+          bundle: pkg.test.testapp
+          min-os: 26.0.0

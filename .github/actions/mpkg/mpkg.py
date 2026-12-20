@@ -93,6 +93,22 @@ def entry(name, value):
     return info.tobuf(tarfile.USTAR_FORMAT) + value + bytes(-len(value) % 512)
 
 
+def verify_stamp(proof, imprint, serial, bundle, start, end):
+    from datetime import datetime
+    head, body, sig = proof.split(b".")
+    public = bytes.fromhex(env["TIMESTAMP_KEY"])
+    def decode(part):
+        return base64.urlsafe_b64decode(part+b"===")
+    Ed25519PublicKey.from_public_bytes(public).verify(decode(sig), head+b"."+body)
+    require(json.loads(decode(head)) == dict(alg="Ed25519",typ="mochios-mpkg-timestamp+jws",
+                                             kid=sha(public).hex()), "timestamp key mismatch")
+    record = json.loads(decode(body))
+    when = datetime.fromisoformat(record["issued_at"]).timestamp()
+    require(start <= when < end and when <= time.time()+60 and record["version"] == 1 and
+            record["bundle_id"] == bundle and record["serial"] == serial and
+            record["imprint_sha256"] == imprint, "timestamp mismatch")
+
+
 def sign(data, check):
     pkg, manifest, stream = package(data, False)
     message = b"mochios-mpkg-manifest-v1\0" + sha(manifest)
@@ -101,7 +117,7 @@ def sign(data, check):
         key.public_key().verify(key.sign(message), message)
         print("Ephemeral manifest signature verified:", pkg["id"], pkg["version"])
         return
-    require(env["GITHUB_REF_PROTECTED"] == "true" and env["GITHUB_REF_TYPE"] == "branch", "protected branch required")
+    require(env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_PROTECTED"] == "true" and env["GITHUB_REF_TYPE"] == "branch", "protected branch required")
     key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(env["SIGNING_SEED"], validate=True))
     issuer = bytes.fromhex(env["ISSUER_KEY"])
     token = oidc(CA+"/signing")
@@ -121,6 +137,7 @@ def sign(data, check):
                     dict(bundle_id=pkg["id"], serial=serial, imprint_sha256=imprint),
                     {"Idempotency-Key": str(uuid.uuid5(uuid.NAMESPACE_URL, CA+"/"+imprint))})
     require(len(proof) <= 16384 and re.fullmatch(rb"[\w-]+\.[\w-]+\.[\w-]+", proof), "invalid timestamp")
+    verify_stamp(proof, imprint, serial, pkg["id"], start, end)
     stream += entry("developer.cert", cert)+entry("manifest.sig", signature)+entry("timestamp.jws", proof)+bytes(1024)
     signed = b"MPKG"+struct.pack(">IQ",2,16+len(stream))+stream+bytes(4)
     package(signed, True)
@@ -129,7 +146,7 @@ def sign(data, check):
 
 def submit(data):
     pkg, _, _ = package(data, True)
-    require(env["GITHUB_REF"] == "refs/tags/v"+pkg["version"], "version mismatch")
+    require(env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF"] == "refs/tags/v"+pkg["version"], "version mismatch")
     meta = dict(bundle_id=pkg["id"], version=pkg["version"], architecture=pkg["architecture"],
                 abi=pkg["abi"], min_os_version=env["MIN_OS"], size=len(data), sha256=sha(data).hex())
     job = json.loads(request(STORE, oidc(STORE), "POST", meta))
