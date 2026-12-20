@@ -3,6 +3,7 @@ name: Build AppStore candidate
 on:
   workflow_dispatch:
   push:
+    branches: [master, ci/appstore-signing]
     tags: ['v*']
 
 permissions:
@@ -10,6 +11,7 @@ permissions:
 
 jobs:
   package:
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -85,3 +87,66 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 3
+
+  sign:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-${{ github.sha }}
+          path: incoming
+      - name: Check package and signing format
+        run: /usr/bin/python3 -I .github/mpkg.py
+        env:
+          MODE: check
+          PACKAGE: incoming/TestApplication.mpkg
+          BUNDLE: pkg.test.testapp
+      - name: Sign and timestamp
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+        run: /usr/bin/python3 -I .github/mpkg.py
+        env:
+          MODE: sign
+          PACKAGE: incoming/TestApplication.mpkg
+          BUNDLE: pkg.test.testapp
+          SIGNING_SEED: ${{ secrets.MPKG_SIGNING_SEED }}
+          ISSUER_KEY: ${{ vars.DEVELOPER_CA_ISSUER_KEY }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+        with:
+          name: signed-${{ github.sha }}
+          path: signed.mpkg
+          if-no-files-found: error
+          retention-days: 14
+
+  submit:
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Find the successful signing run for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=master&head_sha=$GITHUB_SHA&event=push&status=success" --jq '.workflow_runs[0].id // empty')
+          test -n "$run" || { echo "::error::No signed master build for this tag"; exit 1; }
+          gh run download "$run" -n "signed-$GITHUB_SHA" -D incoming
+      - name: Submit to AppStore without requesting review
+        run: /usr/bin/python3 -I .github/mpkg.py
+        env:
+          MODE: submit
+          PACKAGE: incoming/signed.mpkg
+          BUNDLE: pkg.test.testapp
+          MIN_OS: 26.0.0
