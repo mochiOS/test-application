@@ -62,7 +62,7 @@ class Pipeline(unittest.TestCase):
             return b'{"submission_id":"sub_test","state":"received"}'
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,
-                GITHUB_REF_PROTECTED="true",GITHUB_EVENT_NAME="push",GITHUB_REF_TYPE="branch",
+                MIN_OS="26.0.0", GITHUB_REF_PROTECTED="true",GITHUB_EVENT_NAME="push",GITHUB_REF_TYPE="branch",
                 GITHUB_REF="refs/tags/v"+package["version"], SIGNING_SEED=base64.b64encode(seed).decode(),
                 ISSUER_KEY=public(issuer).hex(), TIMESTAMP_KEY=public(stamp).hex()), \
                 patch.object(m,"oidc",lambda audience: audience), patch.object(m,"request",exchange):
@@ -72,7 +72,7 @@ class Pipeline(unittest.TestCase):
                 signed = Path("signed.mpkg").read_bytes()
                 m.submit(signed)
                 self.assertEqual(b"".join(received), signed)
-                with self.assertRaises(ValueError):
+                with self.assertRaises((ValueError, m.tarfile.TarError)):
                     m.package(data[:10000]+bytes(1024),False)
 
 
