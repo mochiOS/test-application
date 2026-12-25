@@ -68,7 +68,7 @@ impl App for BorderExample {
 
     fn window(&self) -> WindowOptions {
         WindowOptions::new("omochi — ViewKit Test")
-            .size(720.0, 520.0)
+            .size_profile(viewkit::app::WindowProfile::Sample)
             .resizable(true)
     }
 
