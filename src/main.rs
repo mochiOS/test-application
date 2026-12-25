@@ -189,7 +189,7 @@ impl App for BorderExample {
             );
         Box::new(
             Scroll::new(self.scroll.clone()).content(
-                Padding::all(24.0).content(
+                Padding::all(Theme::current().spacing.extra_large).content(
                     VStack::new()
                         .gap(StackGap::Large)
                         .alignment(StackAlignment::Center)
