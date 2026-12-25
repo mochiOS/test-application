@@ -20,14 +20,12 @@ impl BorderExample {
             .shadow(ShadowStyle::None)
             .border(border)
             .content(
-                Padding::symmetric(20.0, 16.0).content(
-                    Text::new(label)
-                        .font_size(14.0)
-                        .line_height(20.0)
+                Padding::symmetric(Theme::current().spacing.extra_large, Theme::current().spacing.large).content(
+                    Text::label(label)
                         .weight(600),
                 ),
             )
-            .width(360.0)
+            .width(Theme::current().layout.message_max_width)
     }
 }
 
@@ -118,7 +116,7 @@ impl App for BorderExample {
             .child(HStack::new().alignment(StackAlignment::Center).gap(StackGap::Large)
                 .child(Switch::with_interaction(self.toggle.binding(), self.toggle_interaction.clone()).label("Switch"))
                 .child(Slider::with_interaction(self.slider.binding(), self.slider_interaction.clone()).label("Slider")
-                    .width(240.0)))
+                    .width(Theme::current().layout.form_control_width)))
             .child(SegmentedControl::with_interaction(self.segment.binding(), self.segment_interaction.clone())
                 .accessibility_label("omochi selection")
                 .item(0, "First").item(1, "Second").disabled_item(2, "Disabled").item(3, "Third"))
@@ -196,7 +194,7 @@ impl App for BorderExample {
                         .gap(StackGap::Large)
                         .alignment(StackAlignment::Center)
                         .distribution(StackDistribution::Center)
-                        .child(controls.layout().width(560.0))
+                        .child(controls.layout().width(Theme::current().layout.form_width))
                         .child(Self::card(
                             "Default — Standard 1px",
                             BorderStyle::standard(1.0),
