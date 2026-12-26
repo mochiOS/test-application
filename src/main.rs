@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use appcore::{UserNotification, document};
 use viewkit::prelude::*;
 
@@ -49,7 +50,7 @@ impl App for BorderExample {
             )
             .publish()
             {
-                eprintln!("could not publish example control: {error}");
+                let _ = writeln!(std::io::stderr(), "could not publish example control: {error}");
             }
         }
         Self {
@@ -81,7 +82,7 @@ impl App for BorderExample {
                         .body("This notification was sent from Test.app through AppCore.")
                         .deliver()
                 {
-                    eprintln!("failed to send test notification: {error}");
+                    let _ = writeln!(std::io::stderr(), "failed to send test notification: {error}");
                 }
             });
 
@@ -224,7 +225,7 @@ fn main() -> Result<(), ViewKitError> {
                 .row("Provider", "AppCore");
             if let Err(error) = appcore::ControlCenterItem::register("pkg.test.testapp", item)
                 .card(card).publish() {
-                eprintln!("Control Center publication failed: {error}");
+                let _ = writeln!(std::io::stderr(), "Control Center publication failed: {error}");
                 std::process::exit(1);
             }
         }
@@ -234,7 +235,7 @@ fn main() -> Result<(), ViewKitError> {
         match document::open(&path, "image/png", document::AssociationRoles::VIEW) {
             Ok(_) => return Ok(()),
             Err(error) => {
-                eprintln!("Test.app: could not open {path}: {error}");
+                let _ = writeln!(std::io::stderr(), "Test.app: could not open {path}: {error}");
                 std::process::exit(1);
             }
         }
